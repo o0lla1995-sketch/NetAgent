@@ -2,7 +2,6 @@ package com.netagent.ai.domain.agent
 
 import com.netagent.ai.data.prefs.AppSettings
 import com.netagent.ai.data.remote.GeminiClient
-import com.netagent.ai.domain.model.JsonCodecs
 import com.netagent.ai.domain.model.RetryPolicy
 import com.netagent.ai.domain.model.SuccessCriteria
 import com.netagent.ai.domain.script.ScriptOutcome
@@ -10,22 +9,24 @@ import com.netagent.ai.domain.script.ScriptRuntime
 import com.netagent.ai.domain.script.ScriptValidationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * THE AGENT-PROGRAMMER.
+ * THE AGENT-PROGRAMMER (v3 — hybrid brain).
  *
- * Given nothing but a cURL command, the target list and an optional success
- * hint, the LLM here acts as the engineer: it analyses where the numbers go,
- * writes executable JavaScript, validates it, live-tests it against the first
- * target, and iterates (diagnose -> rewrite -> retest) until the code passes
- * or the iteration budget ends. It also produces mid-run patches.
+ * The LOCAL ENGINEER is the primary brain: it analyses the cURL, locates the
+ * numbers, writes the mission code, and live-tests it — ALWAYS, with zero
+ * external dependencies. The Gemini layer is a consult brain on top: when a
+ * valid API key exists it is asked to fix what the local engineer could not,
+ * and to hot-patch missions mid-run. A Gemini failure can NEVER abort the
+ * development loop again — it simply falls back to the local plan.
  */
 class AgentProgrammer(private val gemini: GeminiClient) {
 
+    private val local = LocalEngineer()
+
     data class DevStep(
-        val phase: String,     // analyze | code | validate | test | fix | done | error
+        val phase: String,     // analyze | code | validate | test | infer | fix | ai | done | error
         val title: String,
         val detail: String,
         val ok: Boolean,
@@ -37,7 +38,8 @@ class AgentProgrammer(private val gemini: GeminiClient) {
         val script: String,
         val criteria: SuccessCriteria,
         val retry: RetryPolicy,
-        val notes: String
+        val notes: String,
+        val variationTitle: String = "الطلب الأصلي كما ورد"
     )
 
     data class DevResult(
@@ -47,14 +49,17 @@ class AgentProgrammer(private val gemini: GeminiClient) {
         val finalTest: ScriptOutcome?,
         val steps: List<DevStep>,
         val iterations: Int,
-        val transportError: String?
+        val transportError: String?,
+        val aiConsulted: Boolean = false,
+        val aiError: String? = null
     )
 
     data class PatchAdvice(val action: String, val reason: String, val script: String?)
 
     /**
-     * The development loop. Must be called from a coroutine; heavy steps run
-     * on Dispatchers.IO. [onStep] streams progress to the Lab UI live.
+     * The development loop: analyse → code → validate → LIVE TEST →
+     * infer criteria from the real response → improve (variations, then AI)
+     * → repeat until pass or budget ends.
      */
     suspend fun develop(
         curl: String,
@@ -65,97 +70,170 @@ class AgentProgrammer(private val gemini: GeminiClient) {
         onStep: suspend (DevStep) -> Unit
     ): DevResult {
         val steps = mutableListOf<DevStep>()
-        var program: Program? = null
+        val maxIter = settings.devMaxIterations.coerceIn(2, 8)
+        val aiReady = settings.geminiApiKey.isNotBlank()
+        var aiConsulted = false
+        var aiError: String? = null
+
+        // ---- 1) LOCAL ANALYSIS: cURL → request structure + target slot ----
+        onStep(DevStep("analyze", "تحليل الطلب", "قراءة أمر cURL: الطريقة، الرابط، الترويسات، الكوكيز، والمتن…", true))
+        var plan: Program
+        val analysed: LocalEngineer.Field
+        try {
+            val (p, field) = local.plan(curl, targets, successHint)
+            analysed = field
+            plan = Program(
+                understanding = p.understanding,
+                script = p.script,
+                criteria = p.criteria,
+                retry = p.retry,
+                notes = p.notes,
+                variationTitle = p.variationTitle
+            )
+        } catch (e: Exception) {
+            val msg = e.message ?: "تعذر تحليل الأمر"
+            steps.add(DevStep("error", "فشل التحليل", msg, false))
+            return DevResult(false, false, null, null, steps, 0, msg)
+        }
+        steps.add(
+            DevStep(
+                "analyze", "فهم الطلب ✔",
+                "${plan.understanding} · ${plan.notes}",
+                true
+            )
+        )
+        // ---- 2) LOCAL CODE GENERATION ----
+        steps.add(
+            DevStep(
+                "code", "كتابة كود المهمة",
+                "كود JavaScript كامل يعيد إنتاج الطلب حرفياً (بكل الترويسات والكوكيز) لكل رقم — موضع الرقم يُستبدل تلقائياً من مواضعه المرصودة",
+                true
+            )
+        )
+
         var lastTest: ScriptOutcome? = null
         var valid = false
-        var transportError: String? = null
-        val maxIter = settings.devMaxIterations.coerceIn(2, 8)
+        var variationsTried = 0
+        var aiFixes = 0
 
         for (iteration in 1..maxIter) {
-            // ---- 1) consult the model (analyze first, then fix) ----
-            if (iteration == 1) {
-                onStep(DevStep("analyze", "تحليل الطلب", "قراءة أمر cURL وتحديد مواضع استبدال الأرقام…", true))
-            } else {
-                val diag = lastTest?.let { describeTest(it) } ?: "فحص الكود فشل"
-                onStep(DevStep("fix", "إصلاح وتحسين (محاولة $iteration)", diag, false))
-            }
-
-            val prompt = if (iteration == 1) {
-                analyzePrompt(curl, targets, successHint, settings)
-            } else {
-                fixPrompt(program, lastTest)
-            }
-
-            val outcome = withContext(Dispatchers.IO) {
-                gemini.consult(settings.defaultModel, settings.geminiApiKey, prompt)
-            }
-            if (outcome.advice != null || outcome.raw.isNotBlank()) {
-                val parsed = parseProgram(outcome.raw)
-                if (parsed == null) {
-                    steps.add(DevStep("error", "تعذر قراءة مخرجات النموذج", outcome.raw.take(300), false))
-                    transportError = "bad json from model"
-                    break
-                }
-                program = parsed
-                steps.add(
-                    DevStep(
-                        "code", "كتابة الكود (الإصدار $iteration)",
-                        "فهم الوكيل: ${parsed.understanding.take(160)}", true
-                    )
-                )
-            } else {
-                transportError = outcome.error ?: "لا رد من النموذج"
-                steps.add(DevStep("error", "تعذر الوصول للنموذج", transportError ?: "", false))
-                break
-            }
-
-            // ---- 2) static validation BEFORE any execution ----
-            val script = program!!.script
+            // ---- 3) static validation BEFORE any execution ----
             try {
-                runtime.validate(script)
+                runtime.validate(plan.script)
                 valid = true
-                steps.add(DevStep("validate", "فحص الكود قبل التنفيذ", "تركيب سليم + EXECUTE(target, ctx) معرّفة", true))
+                steps.add(DevStep("validate", "فحص الكود قبل التنفيذ", "تركيب سليم + EXECUTE(target, ctx) معرّفة — الإصدار ${if (variationsTried == 0) "الأصلي" else "المحسّن #$variationsTried"}", true))
             } catch (e: ScriptValidationException) {
-                valid = false
-                lastTest = null
                 steps.add(DevStep("validate", "فحص الكود قبل التنفيذ", e.message ?: "خطأ غير معروف", false))
-                continue // -> fix iteration
+                // Our own generator produced an invalid script — regenerate the plain plan.
+                runCatching {
+                    val (p, _) = local.plan(curl, targets, successHint)
+                    plan = plan.copy(script = p.script, understanding = p.understanding, notes = p.notes)
+                }
+                continue
             }
 
-            // ---- 3) live test on the first target (bounded) ----
+            // ---- 4) LIVE TEST on the first target ----
             val testTarget = targets.firstOrNull() ?: ""
-            onStep(DevStep("test", "اختبار مباشر", "تنفيذ المحاولة على «$testTarget» بحد طلبين كحد أقصى", true))
+            onStep(DevStep("test", "اختبار حي", "تنفيذ الكود فعلياً على «$testTarget» ومشاهدة الاستجابة الحقيقية…", true))
             lastTest = withContext(Dispatchers.IO) {
-                runtime.executeAttempt(script, testTarget, 1, 1, "اختبار-التطوير", httpBudget = 2)
+                runtime.executeAttempt(plan.script, testTarget, 1, 1, "اختبار-التطوير", httpBudget = 2)
             }
 
-            if (lastTest.normalizedAction == "SUCCESS" && !lastTest.hasScriptError) {
+            if (lastTest.hasScriptError) {
+                steps.add(DevStep("test", "خطأ في الكود أثناء التنفيذ", lastTest.scriptError.take(300), false))
+            } else if (lastTest.normalizedAction == "SUCCESS") {
+                // ---- 5) INFER criteria from the REAL response ----
+                val inferred = local.inferCriteriaFromResponse(lastTest, plan.criteria)
+                val criteriaDesc = buildString {
+                    append("HTTP ${lastTest.statusCode}")
+                    if (inferred.jsonRules.isNotEmpty()) append(" · JSON: " + inferred.jsonRules.joinToString(" و ") { "${it.path}=${it.value.ifBlank { "موجود" }}" })
+                    if (inferred.anyTexts.isNotBlank()) append(" · نصوص: ${inferred.anyTexts.replace('\n', ',')}")
+                }
+                plan = plan.copy(criteria = inferred)
+                steps.add(DevStep("infer", "استنتاج معايير النجاح من الاستجابة الحقيقية", criteriaDesc, true))
                 steps.add(
                     DevStep(
-                        "done", "نجح الاختبار ✔",
-                        "القرار: ${lastTest.reason.ifBlank { "معايير محققة" }} · HTTP ${lastTest.statusCode}", true
+                        "done", "نجح الاختبار الحي ✔",
+                        "القرار: ${lastTest.reason.ifBlank { "المعايير متحققة" }} · HTTP ${lastTest.statusCode}",
+                        true
                     )
                 )
-                return DevResult(true, true, program, lastTest, steps, iteration, null)
+                return DevResult(true, true, plan, lastTest, steps, iteration, null, aiConsulted, aiError)
+            } else {
+                steps.add(
+                    DevStep(
+                        "test", "الاختبار الحي لم ينجح بعد",
+                        describeTest(lastTest),
+                        false
+                    )
+                )
             }
+
+            // ---- 6a) LOCAL improvement variation ----
+            val pick = local.nextVariationFrom(analysed, lastTest, variationsTried)
+            val variation = pick.variation
+            if (variation != null) {
+                variationsTried = pick.nextIndex
+                plan = plan.copy(
+                    script = local.rebuildScript(variation.field, plan.criteria),
+                    variationTitle = variation.title
+                )
+                steps.add(DevStep("fix", "تحسين الكود (محاولة ${iteration + 1})", variation.title, true))
+                continue
+            }
+
+            // ---- 6b) AI consult fix (only when a key exists; NEVER fatal) ----
+            if (aiReady && aiFixes < 2) {
+                aiConsulted = true
+                onStep(DevStep("ai", "استشارة النموذج الذكي", "المهندس المحلي استنفد تحسيناته المضمونة — طلب تشخيص وإصلاح من Gemini…", true))
+                val prompt = fixPrompt(plan, lastTest, curl, targets, successHint)
+                val outcome = withContext(Dispatchers.IO) {
+                    gemini.consultText(settings.defaultModel, settings.geminiApiKey, prompt, systemInstruction = SYSTEM_ROLE)
+                }
+                if (outcome.error != null) {
+                    aiError = outcome.error
+                    steps.add(DevStep("ai", "تعذر الاستفادة من النموذج", "${outcome.error} — الاستمرار بالمحرك المحلي", false))
+                } else {
+                    val parsed = parseAiProgram(outcome.text, plan)
+                    if (parsed != null) {
+                        try {
+                            runtime.validate(parsed.script)
+                            plan = parsed
+                            aiFixes++
+                            steps.add(DevStep("ai", "النموذج قدّم إصلاحاً ✔", parsed.understanding.take(200), true))
+                            continue
+                        } catch (e: ScriptValidationException) {
+                            steps.add(DevStep("ai", "كود النموذج غير سليم", (e.message ?: "").take(200), false))
+                        }
+                    } else {
+                        aiError = "تعذر تفسير مخرجات النموذج"
+                        steps.add(DevStep("ai", "مخرجات النموذج غير مفهومة", "الاستمرار بالمحرك المحلي", false))
+                    }
+                }
+            }
+
+            // ---- 7) no more improvements possible ----
             steps.add(
                 DevStep(
-                    "test", "نتيجة الاختبار: يحتاج تحسيناً",
-                    describeTest(lastTest), false
+                    "fix", "لا مزيد من التحسينات المضمونة",
+                    recommendationFor(lastTest),
+                    false
                 )
             )
+            break
         }
 
-        return DevResult(false, valid, program, lastTest, steps, maxIter, transportError)
+        return DevResult(false, valid, plan, lastTest, steps, maxIter, null, aiConsulted, aiError)
     }
 
-    /** Mid-run adaptive consult: the agent may hot-patch its own code. */
+    /** Mid-run adaptive consult: the AI may hot-patch its own code. Local-safe. */
     suspend fun consultPatch(
         settings: AppSettings,
         script: String,
         failureSummary: String,
         stats: String
     ): PatchAdvice? {
+        if (settings.geminiApiKey.isBlank()) return null // local mode: no patch consult
         val prompt = """
             You are NetAgent monitoring a RUNNING mission you programmed earlier.
             Your script is failing repeatedly. Decide: patch the code, continue as-is, or stop.
@@ -181,9 +259,10 @@ class AgentProgrammer(private val gemini: GeminiClient) {
         """.trimIndent()
 
         val outcome = withContext(Dispatchers.IO) {
-            gemini.consult(settings.defaultModel, settings.geminiApiKey, prompt)
+            gemini.consultText(settings.defaultModel, settings.geminiApiKey, prompt, systemInstruction = SYSTEM_ROLE)
         }
-        val obj = extractJson(outcome.raw) ?: return null
+        if (outcome.error != null) return null
+        val obj = extractJson(outcome.text) ?: return null
         val action = obj.optString("action", "CONTINUE").uppercase()
         val script = obj.optString("script", "").trim()
         return PatchAdvice(
@@ -195,120 +274,85 @@ class AgentProgrammer(private val gemini: GeminiClient) {
 
     // ------------------------------------------------------------------ prompts
 
-    private fun analyzePrompt(
+    private fun fixPrompt(
+        previous: Program,
+        lastTest: ScriptOutcome?,
         curl: String,
         targets: List<String>,
-        successHint: String,
-        settings: AppSettings
+        successHint: String
     ): String {
-        val sample = targets.take(3).joinToString(", ")
         return """
-You are NetAgent's ENGINEER-LLM. You write the mission code for an autonomous
-Android network agent. The user gives you ONLY a cURL command, a list of
-targets (numbers/IDs), and maybe a success hint. You must PROGRAM the mission.
+You are NetAgent's senior engineer. The LOCAL engineer already produced a mission
+script but its live test FAILED. Diagnose from the REAL response below, then
+write the corrected FULL script.
 
-## Input cURL (the raw request to generalize)
+## Original cURL
 ```
 $curl
 ```
 
-## Targets (${"${targets.size}"} total, sample: $sample)
-Each target is passed to your code as the `target` parameter.
-Replace the concrete number/ID in the cURL with the `target` parameter wherever it belongs
-(URL path, query, JSON body, form fields, headers…). If the cURL has no target placeholder,
-pick the most plausible place for it, or use it unchanged per target if none exists.
+## Targets (sample: ${targets.take(2).joinToString(", ")})
+The number goes wherever {{target}} appears.
 
-## Success hint from the user (may be empty)
-${successHint.ifBlank { "(none — derive the success criteria from the API semantics and the actual test response)" }}
+## User success hint
+${successHint.ifBlank { "(none — infer from the real response)" }}
 
-## Environment constants (engine-applied automatically unless overridden)
-- User-Agent pool: ${if (settings.autoUserAgent) "auto-rotated when the request has none (force=${settings.forceUserAgent})" else "off"}
-- Proxy pool: ${if (settings.proxiesEnabled) "enabled, auto-rotated per request" else "disabled"}
-- Default timeout: ${settings.defaultTimeoutSec}s
-
-$RUNTIME_API
-
-## Your job
-1. Understand what this request does and where the numbers go.
-2. Write the JavaScript mission code (EXECUTE) implementing ONE attempt: build the request
-   from `target`, send it, then verify success with explicit checks (status + body/JSON logic).
-   Discover the real success shape: if the hint is unclear, code defensively (e.g. accept the
-   documented/observed success indicators; treat 4xx/5xx as failures) and describe what you assume.
-3. Define the structured criteria that mirror your in-code checks.
-4. Propose a sane retry policy.
-
-Return STRICT JSON only (no markdown fences, no commentary):
-{
- "understanding": "Arabic (<=240 chars): what the request does and where targets are substituted",
- "script": "function EXECUTE(target, ctx) { ... }",
- "criteria": {"statusCodes":"200-299","anyTexts":"","allTexts":"","regex":"","jsonRules":[{"path":"","op":"equals","value":""}],"matchMode":"ANY"},
- "retry": {"maxAttemptsPerTarget":3,"initialDelayMs":2000,"backoffMultiplier":1.8,"stopOnFirstSuccess":true},
- "notes": "Arabic (<=200 chars): key assumptions"
-}
-Script rules: plain ES5+ JavaScript, no async/await, no imports, no Java access,
-single function EXECUTE, synchronous HTTP.send only, always return the result object.
-        """.trimIndent()
-    }
-
-    private fun fixPrompt(previous: Program?, lastTest: ScriptOutcome?): String {
-        val prev = previous ?: Program("?", "function EXECUTE(target, ctx){ return {action:'FAIL', reason:'stub'} }", SuccessCriteria(), RetryPolicy(), "")
-        return """
-You are NetAgent's ENGINEER-LLM. Your previous mission code FAILED its live test.
-Diagnose, then write the corrected FULL script.
-
-## Your understanding
-${prev.understanding}
-
-## Previous script
+## Current script
 ```javascript
-${prev.script}
+${previous.script}
 ```
 
-## Test result (what actually happened)
+## Live test result (what ACTUALLY happened)
 ${describeTest(lastTest)}
 
 $RUNTIME_API
 
-Fix the defect (wrong JSON shape, wrong status expectation, wrong target placement,
-missing headers, wrong content-type, parsing error, etc.), or if the response proves the
-API semantics differ from your assumption, adjust the checks to the REAL success shape.
-Return STRICT JSON only, same shape as before:
-{"understanding":"...","script":"...","criteria":{...},"retry":{...},"notes":"..."}
+Fix the defect (wrong JSON shape, wrong content-type, missing headers, wrong
+target placement, parsing error…). Preserve the request headers verbatim —
+especially the Cookie header. If the response proves the API semantics differ,
+adjust the checks to the REAL success shape.
+Return STRICT JSON only:
+{"understanding":"Arabic <=200 chars","script":"function EXECUTE(target, ctx){...}","criteria":{"statusCodes":"200-299","anyTexts":"","allTexts":"","regex":"","jsonRules":[],"matchMode":"ANY"},"notes":"Arabic <=160 chars"}
         """.trimIndent()
     }
 
     private fun describeTest(outcome: ScriptOutcome?): String = when {
-        outcome == null -> "لم يُنفّذ اختبار (فشل الفحص الساكن للكود)"
+        outcome == null -> "لم يُنفّذ اختبار"
         outcome.hasScriptError -> "خطأ في الكود: ${outcome.scriptError.take(200)}"
-        else -> "القرار: ${outcome.action} · سبب: ${outcome.reason.take(160)} · HTTP ${outcome.statusCode} · متن: ${outcome.responseBody.take(300)}"
+        else -> "القرار: ${outcome.action} · سبب: ${outcome.reason.take(160)} · HTTP ${outcome.statusCode} · متن: ${outcome.responseBody.take(400)}"
+    }
+
+    private fun recommendationFor(test: ScriptOutcome?): String {
+        val code = test?.statusCode ?: -1
+        return when {
+            code == 401 || code == 403 -> "الجلسة/الكوكيز مرفوضة (HTTP $code) — يُنصح بتفعيل البروكسيات من الإعدادات واستخدام كوكيز جلسة صالحة"
+            code == 429 -> "حجب مؤقت (429) — يُنصح بزيادة التأخير بين المحاولات وتفعيل تدوير البروكسي/User-Agent"
+            code == 419 -> "رمز CSRF/الجلسة منتهٍ (419) — حدّث الكوكيز في أمر cURL"
+            code in 400..499 -> "HTTP $code — تحقق من صحة الطلب وكوكيز الجلسة"
+            code in 500..599 -> "HTTP $code — خطأ من الخادم؛ أعد المحاولة لاحقاً"
+            code <= 0 -> "تعذر الاتصال بالخادم — تحقق من الشبكة أو فعّل البروكسيات"
+            else -> "راجع سجل الاستجابة وعدّل وصف النجاح أو الكوكيز"
+        }
     }
 
     // ------------------------------------------------------------------ parsing
 
-    private fun parseProgram(raw: String): Program? {
+    private fun parseAiProgram(raw: String, fallback: Program): Program? {
         val obj = extractJson(raw) ?: return null
         val script = obj.optString("script", "").trim()
         if (!script.contains("EXECUTE")) return null
-        val criteria = runCatching { JsonCodecs.criteriaFromJson(obj.optJSONObject("criteria")?.toString() ?: "{}") }
-            .getOrDefault(SuccessCriteria())
-        val retryObj = obj.optJSONObject("retry")
-        val base = RetryPolicy()
-        val retry = RetryPolicy(
-            maxAttemptsPerTarget = retryObj?.optInt("maxAttemptsPerTarget", base.maxAttemptsPerTarget) ?: base.maxAttemptsPerTarget,
-            maxAttemptsGlobal = base.maxAttemptsGlobal,
-            stopOnFirstSuccess = retryObj?.optBoolean("stopOnFirstSuccess", base.stopOnFirstSuccess) ?: base.stopOnFirstSuccess,
-            applyLearnedSpec = true,
-            initialDelayMs = retryObj?.optLong("initialDelayMs", base.initialDelayMs) ?: base.initialDelayMs,
-            maxDelayMs = base.maxDelayMs,
-            backoffMultiplier = retryObj?.optDouble("backoffMultiplier", base.backoffMultiplier) ?: base.backoffMultiplier,
-            respectAgentDelay = true
-        )
+        val criteria = runCatching {
+            com.netagent.ai.domain.model.JsonCodecs.criteriaFromJson(
+                obj.optJSONObject("criteria")?.toString() ?: "{}"
+            )
+        }.getOrDefault(fallback.criteria)
         return Program(
-            understanding = obj.optString("understanding", "").trim(),
+            understanding = obj.optString("understanding", "").ifBlank { fallback.understanding },
             script = script,
             criteria = criteria,
-            retry = retry,
-            notes = obj.optString("notes", "").trim()
+            retry = fallback.retry,
+            notes = obj.optString("notes", ""),
+            variationTitle = "إصلاح النموذج الذكي"
         )
     }
 
@@ -340,15 +384,19 @@ Return STRICT JSON only, same shape as before:
     }
 
     companion object {
-        /** The exact runtime contract the engineer-LLM codes against. */
+        private const val SYSTEM_ROLE =
+            "You are NetAgent's senior engineer: a precise, no-nonsense network-operations programmer. " +
+                "You always return STRICT JSON with no markdown fences and no commentary."
+
+        /** The exact runtime contract the engineer codes against. */
         private val RUNTIME_API = """
-## Runtime API your script runs on
+## Runtime API the script runs on
 - Engine calls EXECUTE(target, ctx) once per ATTEMPT. Engine owns the loop: targets, retries, budgets, delays.
 - ctx = { attempt (1-based), maxAttempts, missionName, proxiesEnabled, proxyCount, uaCount }
 - HTTP.send({ url, method, headers:{...}, body:"...", timeoutMs, followRedirects, insecureTls, userAgent, proxy })
     SYNCHRONOUS, returns { statusCode, body, headers, latencyMs, error (null|String), ok }.
 - UA.next() / UA.random() / UA.size — user-configured user-agent pool (engine auto-applies UA.next() when the request has no User-Agent header).
-- PROXY.next() / PROXY.size — user-configured proxy pool (engine auto-rotates when proxies enabled; PROXY.size is 0 when disabled).
+- PROXY.next() / PROXY.size — user-configured proxy pool (engine auto-rotates when proxies enabled).
 - LOG(...) — appends lines to the attempt log.
 - No async/await, no imports, no Java access, no fetch/XMLHttpRequest: HTTP.send only.
 - EXECUTE MUST return: { "action": "SUCCESS"|"RETRY"|"FAIL", "reason": "<short>",
@@ -356,7 +404,6 @@ Return STRICT JSON only, same shape as before:
     "criteria": { "checks": [ { "label": "<check name>", "passed": true|false } ] },
     "request":  { "method": "...", "url": "...", "headers": {...}, "body": "..." },
     "response": { "statusCode": <number>, "body": "...", "headers": {...} } }
-  request/response are the LAST ones sent — they go into the run log.
         """.trimIndent()
     }
 }

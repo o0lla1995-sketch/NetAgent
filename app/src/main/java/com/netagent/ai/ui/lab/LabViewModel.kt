@@ -15,7 +15,10 @@ import com.netagent.ai.domain.script.RuntimeFactory
 import com.netagent.ai.work.RunScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +53,11 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _state = MutableStateFlow(LabState())
     val state: StateFlow<LabState> = _state
+
+    /** AI consult layer availability (a Gemini key is configured). */
+    val aiReady: StateFlow<Boolean> =
+        settings.settings.map { it.aiReady }
+            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), false)
 
     fun update(transform: (LabState) -> LabState) = _state.update(transform)
 
@@ -171,8 +179,9 @@ class LabViewModel(app: Application) : AndroidViewModel(app) {
             appendLine("النتيجة: ${if (result.ok) "نجح الاختبار الحي" else "لم ينجح الاختبار الحي"}")
             appendLine("التكرارات: ${result.iterations}")
             appendLine("صلاحية الكود: ${if (result.scriptValid) "سليم" else "غير سليم"}")
-            result.program?.notes?.let { appendLine("ملاحظات الوكيل: $it") }
-            result.transportError?.let { appendLine("خطأ الاتصال بالنموذج: $it") }
+            if (result.aiConsulted) appendLine("استُشار النموذج الذكي: نعم")
+            result.aiError?.let { appendLine("ملاحظة النموذج: $it") }
+            result.transportError?.let { appendLine("خطأ الاتصال: $it") }
         }
     }
 }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 class DashboardViewModel(app: Application) : AndroidViewModel(app) {
 
     private val db = (app as NetAgentApp).db
+    private val settings = (app as NetAgentApp).settings
 
     val missions: StateFlow<List<MissionEntity>> =
         db.missionDao().observeAll()
@@ -24,6 +25,11 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         db.runDao().observeRunning()
             .map { runs -> runs.map { it.missionId }.toSet() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    /** AI consult layer availability (a Gemini key is configured). */
+    val aiReady: StateFlow<Boolean> =
+        settings.settings.map { it.aiReady }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     fun latestRuns(missionId: Long) = db.runDao().observeLatestForMission(missionId)
 
@@ -42,7 +48,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val SAMPLE_CURL =
-            "curl -X POST \"https://httpbin.org/post\" -H \"Content-Type: application/json\" -H \"User-Agent: NetAgent/1.0\" -d '{\"phone\":\"0500000000\"}'"
+            "curl -X POST \"https://httpbin.org/post\" -H \"Content-Type: application/json\" -H \"User-Agent: NetAgent/3.0\" -d '{\"phone\":\"0500000000\"}'"
         const val SAMPLE_TARGETS = "0500000000\n0510000000\n0520000000"
     }
 }

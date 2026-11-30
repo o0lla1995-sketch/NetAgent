@@ -5,8 +5,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val versionNameStr = "2.0.0"
-val versionCodeNum = 2
+val versionNameStr = "3.0.0"
+val versionCodeNum = 3
 
 android {
     namespace = "com.netagent.ai"
@@ -103,4 +103,8 @@ dependencies {
     // Embedded JavaScript engine: the agent-programmer's code runs here
     // (interpreter mode only on Android — no runtime bytecode generation).
     implementation("org.mozilla:rhino:1.7.15")
+
+    // JVM unit tests
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }

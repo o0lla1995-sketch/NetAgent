@@ -116,9 +116,8 @@ object CurlParser {
         cookie?.let { headers.add(KeyValuePair("Cookie", it)) }
         referer?.let { headers.add(KeyValuePair("Referer", it)) }
         basicAuth?.let {
-            val token = android.util.Base64.encodeToString(
-                it.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP
-            )
+            val token = java.util.Base64.getEncoder()
+                .encodeToString(it.toByteArray(Charsets.UTF_8))
             headers.add(KeyValuePair("Authorization", "Basic $token"))
         }
 

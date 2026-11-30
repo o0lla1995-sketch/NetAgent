@@ -1,4 +1,4 @@
-# NetAgent — Design System v2.0
+# NetAgent — Design System v3.0 «Aurora Ops»
 ## وثيقة الهوية البصرية (Design Identity Contract)
 
 > هذه الوثيقة هي **العقد التصميمي** لـ NetAgent. كل شاشة أو مكوّن جديد يجب أن يلتزم بها حرفياً؛ أي تعديل على القيم أدناه يتطلب تحديث هذه الوثيقة أولاً ثم الكود. الهدف: هوية واحدة ثابتة عبر كل التحديثات والمطورين.
@@ -10,123 +10,138 @@
 | العنصر | القيمة |
 |---|---|
 | الاسم | **NetAgent** — وكيل الشبكة الذكي |
-| الشعار المفهومي | عُقد شبكة متصلة + شرارة ذكاء (launcher الحالي) |
-| الفكرة | «غرفة عمليات ليلية»: سطح داكن عميق، إشارة تركوازية حيّة، تحذيرات كهرمانية |
-| الشخصية | احترافي، هادئ، تقني، عربي أولاً (RTL) |
-| الموديلان | **Midnight Signal** (داكن، الافتراضي) و **Daylight Ops** (فاتح) |
+| الشعار المفهومي | عُقد شبكة متصلة داخل ميدالية بتدرج العلامة (Brand Medallion) |
+| الفكرة | «غرفة عمليات قطبية»: سطح داكن عميق بلمسة أورورا (شفق) تركوازية-زرقاء، تدرج للعلامة، وإشارات لونية حيّة |
+| الشخصية | احترافي، هندسي، هادئ، عربي أولاً (RTL) |
+| الموديلان | **Midnight Aurora** (داكن، الافتراضي) و **Daylight Aurora** (فاتح) |
 
 ## 2. لوحة الألوان (Color Tokens)
 
-كل token له قيمتان: D (Midnight/داكن) و L (Daylight/فاتح). تُعرَّف مرة واحدة في `ui/theme/Theme.kt` ولا تُكتب hex في أي مكان آخر.
+تُعرَّف مرة واحدة في `ui/theme/Theme.kt` ولا تُكتب hex في أي مكان آخر. كل token له قيمتان: D (داكن) و L (فاتح).
 
 | Token | D (داكن) | L (فاتح) | الاستخدام |
 |---|---|---|---|
-| `background` | `#0B1220` | `#F2F5FA` | خلفية الشاشات |
-| `surface` | `#111A2C` | `#FFFFFF` | البطاقات الأساسية |
-| `surfaceVariant` | `#18243A` | `#E7ECF4` | البطاقات الداخلية/الأقسام |
-| `surfaceHigh` | `#1F2E4A` | `#DCE4F0` | حقول الكود، البلوكات |
-| `outline` | `#33415C` | `#9AA8BF` | الحدود |
-| `onBackground / onSurface` | `#E8EEF8` | `#101B30` | النص الأساسي |
-| `onSurfaceVariant` | `#8CA3C3` | `#5B6B85` | النص الثانوي |
-| `primary` | `#2DD4BF` | `#0D9488` | الإجراء الرئيسي، نجاح الوكيل |
-| `onPrimary` | `#03231F` | `#FFFFFF` | نص فوق primary |
-| `primaryContainer` | `#0E4A43` | `#B7F1E9` | خلفيات التأكيد |
-| `secondary` | `#38BDF8` | `#0369A1` | المعلومات/قرار RETRY |
-| `secondaryContainer` | `#123A55` | `#D6ECFA` | خلفيات معلوماتية |
-| `tertiary` | `#FBBF24` | `#B45309` | تحذير، محاولة قيد الانتظار |
-| `error` | `#FB7185` | `#BE123C` | فشل، حذف |
-| `success` | `#34D399` | `#059669` | نجاح مؤكد (chip/badge) |
+| `background` | `#060A14` | `#F2F5FA` | خلفية الشاشات |
+| `surface` | `#0D1626` | `#FFFFFF` | البطاقات الأساسية |
+| `surfaceVariant` | `#142036` | `#E7EDF6` | البطاقات الداخلية/الخلفيات الناعمة |
+| `outline` | `#26385C` | `#A8B6CE` | الحدود الفعّالة (حقول مركّزة) |
+| `outlineVariant` | `#1A2740` | `#DCE4F0` | حدود البطاقات (hairline 1dp) |
+| `onBackground / onSurface` | `#E7EEF9` | `#101B30` | النص الأساسي |
+| `onSurfaceVariant` | `#93A7C7` | `#56688A` | النص الثانوي |
+| `primary` | `#2CE0C2` | `#0A8F80` | الإجراء الرئيسي، نجاح الوكيل |
+| `onPrimary` | `#00201A` | `#FFFFFF` | نص فوق primary |
+| `primaryContainer` | `#0A4A3E` | `#C0F4EA` | خلفيات التأكيد |
+| `secondary` | `#4FC6FF` | `#0A6FA8` | المعلومات/قرار RETRY |
+| `tertiary` | `#FFC940` | `#A66A00` | تحذير، انتظار |
+| `error` | `#FF7B8F` | `#C01E48` | فشل، حذف |
 
-**قواعد التباين:** نص فوق `surface` دائماً `onSurface`؛ لا نص أبيض فوق أسطح فاتحة؛ chips تُبنى بلون النغمة بشفافية 14% للخلفية واللون كامل التشبع للنص.
+### التوكنات الدلالية (AccentPalette عبر `LocalAccents`)
+| Token | D | L | الاستخدام |
+|---|---|---|---|
+| `success` | `#34E89A` | `#059669` | نجاح مؤكد (chips/fحوص) |
+| `warn` | `#FFC940` | `#A66A00` | تحذير |
+| `info` | `#4FC6FF` | `#0A6FA8` | معلومات |
+| `error` | `#FF7B8F` | `#C01E48` | خطأ |
+| `brandBrush` | تدرج أفقي `#2CE0C2 → #4FC6FF` | `#0A8F80 → #0A6FA8` | الزر الرئيسي + الميدالية |
+| `brandBrushSoft` | تدرج قطري `#0A2E3D → ##0D1626` | `#E3F6F3 → #F2F5FA` | أسطح الهيرو |
+| `codeBg` | `#080E1B` | `#F4F7FC` | خلفية محرر الكود |
+| `timelineLine` | `#223759` | `#C9D6E8` | خط مسار التطوير |
+
+**قواعد التباين:** نص فوق `surface` دائماً `onSurface`؛ chips بخلفية 14% من لون النغمة + حد 0.5dp بشفافية 35% + نقطة دائرية 6dp.
 
 ## 3. الطباعة (Typography)
 
-خط النظام الافتراضي (Roboto/Cairo حسب الجهاز) — لا حزم خطوط خارجية (حجم APK أولاً). Monospace (`FontFamily.Monospace`) لكل نص تقني: cURL، JSON، JS، الترويسات، الكود.
+خط النظام الافتراضي — لا حزم خطوط خارجية (حجم APK أولاً). Monospace لكل نص تقني (cURL/JSON/JS/headers/logs تقنية).
 
 | الدور | Scale | وزن |
 |---|---|---|
-| شاشة/TopBar | `titleLarge` | Bold |
+| عنوان شاشة/هيرو | `headlineSmall` | ExtraBold |
 | عنوان قسم/بطاقة | `titleMedium` | Bold |
+| سطر عنوان صغير (خطوة) | `titleSmall` | Bold |
+| رقم إحصائي كبير | `titleLarge` | ExtraBold |
 | نص أساسي | `bodyMedium` | Regular |
-| نص ثانوي/تلميح | `bodySmall` / `labelSmall` | Regular |
-| Chip/Badge | `labelSmall` | SemiBold |
-| كود | `bodySmall` mono | Regular |
+| نص ثانوي/تلميح | `bodySmall` | Regular |
+| Chip/Badge | `labelSmall` | SemiBold/Bold |
 
 ## 4. الشبكة والمسافات (4dp Grid)
 
-`2, 4, 8, 12, 16, 20, 24, 32` فقط. حشوة الشاشة الأفقية `16dp`. تباعد البطاقات `12dp`. تباعد العناصر داخل القسم `10dp`. حشوة البطاقة `16dp`.
+`2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32` فقط. حشوة الشاشة الأفقية `16dp`. تباعد البطاقات `14dp` (قوائم) / `12dp` (داخل البطاقة). حشوة البطاقة `14-16dp`.
 
 ## 5. الأنصاف والارتفاعات (Shape & Elevation)
 
 | العنصر | Radius |
 |---|---|
-| بطاقة خارجية | `18dp` |
-| بطاقة قسم/داخلية | `14dp` |
-| CodeBlock / حقول تقنية | `10dp` |
+| بطاقة خارجية | `20dp` |
+| بطاقة قسم/داخلية | `16dp` |
+| حقل إدخال / CodeBlock | `10-12dp` |
+| زر رئيسي (PrimaryButton) | `16dp` |
 | Chip / Badge | `50%` (pill) |
-| زر عائم FAB | `16dp` |
+| ميدالية العلامة | `18dp` (مربعة مستديرة) |
 
-الارتفاع: بطاقات خارجية `elevation 2dp` فقط؛ لا ظلال على الأسطح الداخلية — التمايز باللون (`surfaceVariant`). ممنوع `elevation > 4dp`.
+**لا ظلال إطلاقاً** — التمايز بالحدود: كل بطاقة خارجية تحمل `border 1dp outlineVariant` + خلفية `surface`. ممنوع `elevation`.
 
 ## 6. مكوّنات الواجهة (Component Specs)
 
 كلها معرّفة في `ui/components/Components.kt` — يُستعمل ولا يُعاد اختراعه:
 
-1. **SectionCard(title, subtitle?, content)** — حاوية قسم: `surfaceVariant`، radius 14، عنوان `titleMedium` + شرح `bodySmall` بلون `onSurfaceVariant`.
-2. **StatusChip(text, tone)** — pill بلغة 5 نغمات: `SUCCESS / ERROR / WARN / INFO / NEUTRAL` (جدول التخصيص في §7). لا يتجاوز 3 chips في سطر واحد.
-3. **CodeBlock(text, maxLines)** — monospace، **LTR قسرياً** داخل RTL، خلفية `surface`، اختيار نص مفعّل (SelectionContainer).
-4. **TechField(label, value…)** — حقل تقني: تسمية عربية فوق حقل LTR mono.
-5. **NumberStepper(label, value, range)** −/+ بخط Bold حول قيمة بعرض ثابت؛ للأرقام الصغيرة فقط (ميزانيات، مهلات).
-6. **ToggleRow(label, checked)** — صف كامل: النص يمين، المفتاح أقصى اليسار (RTL).
-7. **CheckLine(label, passed)** — ✔/✘ بلون النتيجة + النص؛ سطر مطابقة معيار.
-8. **EmptyState(icon, title, message)** — دائرة `surfaceVariant` 72dp + عنوان + شرح مركزي.
-9. **KeyValueRow(key, value, onRemove)** — محرر ترويسات (key/value mono LTR + زر حذف).
-10. **MissionCard** — بطاقة مهمة: سطر الاسم `titleMedium` + StatusChip حالة؛ صف chips إحصائية (أهداف/نتائج/محاولات)؛ سطر آخر تشغيل `bodySmall`؛ صف أزرار: تشغيل FilledTonal ممتد + أيقونات (تعديل/سجلات/حذف).
-11. **LabStepCard** — خطوة في مختبر البرمجة: رقم/أيقونة حالة (دائرة 28dp) + عنوان + تفاصيل `bodySmall` + ختم زمني؛ حالة قيد التنفيذ = دائرة دوارّة 16dp.
-12. **DevBadge** — شارة «وكيل» صغيرة للمحتوى الذي أنتجه الوكيل (الفهم/الكود): حد `primary` 1dp + نص `primary`.
+1. **SectionCard(title, subtitle?, icon?)** — حاوية قسم: `surface` + حد 1dp، أيقونة داخل مربع 38dp بتظليل primary 12%، عنوان + شرح.
+2. **StatusChip(text, tone)** — pill مع نقطة دائرة 6dp قائدة؛ 5 نغمات (§7). لا يتجاوز 4 chips في سطر.
+3. **PrimaryButton(text, icon?, loading)** — الزر الأساسي الوحيد في الشاشة: تدرج `brandBrush`، نص `onBrand` عريض، radius 16.
+4. **TonalButton(text)** — ثانوي: خلفية primary 12%، نص primary.
+5. **StatTile(value, label, tone)** — رقم كبير ExtraBold + تسمية صغيرة؛ للوحات الإحصاء.
+6. **TimelineStep(index, title, detail, state, icon?, isLast)** — خطوة مسار التطوير: عقدة 32dp (قائمة: رقم/دائرة IDLE، مؤشر دوران RUNNING، علامة ✓ أخضر DONE، ✘ أحمر FAILED) + خط رابط 2dp أسفلها + أيقونة مرحلة + عنوان + تفاصيل.
+7. **CodeBlock(text, maxLines)** — محرر كود: خلفية `codeBg` + حد `codeBorder`، mono، **LTR قسرياً**، اختيار نص مفعّل.
+8. **TechField / MonoAreaField** — حقل تقني: تسمية عربية فوق حقل LTR mono بحواف 12dp وخلفية ناعمة.
+9. **NumberStepper(label, value, range)** — أزرار − / + دائرية 34dp حول قيمة ExtraBold ثابتة العرض.
+10. **ToggleRow(label, checked)** — صف كامل: النص يمين، المفتاح أقصى اليسار.
+11. **CheckLine(label, passed)** — علامة ✓/✘ داخل دائرة ملونة + النص.
+12. **EmptyState(icon?, title, message)** — ميدالية بتدرج ناعم 84dp + عنوان + شرح مركزي.
+13. **KeyValueRow** — محرر key/value mono LTR + زر حذف.
+14. **DevBadge** — شارة «الوكيل»: خلفية تدرج 16% + حد primary 50% + نص primary.
 
 ## 7. خريطة النغمات (Tone Mapping) — ثابتة عبر التطبيق
 
 | الحالة | Tone |
 |---|---|
-| SUCCESS (نجاح، نتيجة ناجحة) | `SUCCESS` |
+| SUCCESS (نجاح مؤكد) | `SUCCESS` |
 | FAILED / CANCELLED / حذف | `ERROR` |
-| PARTIAL / انتظار / LOCAL_FALLBACK | `WARN` |
-| RUNNING / RETRY / معلومات | `INFO` |
-| محايد (أعداد، عناوين عادية) | `NEUTRAL` |
+| PARTIAL / انتظار / تحذير | `WARN` |
+| RUNNING / RETRY / معلومات / محلي | `INFO` |
+| محايد (أعداد، عناوين) | `NEUTRAL` |
 | HTTP 2xx / 3xx / 4xx / 5xx | SUCCESS / INFO / WARN / ERROR |
-| قرار الوكيل SUCCESS/RETRY/FAIL | SUCCESS / INFO / ERROR |
 
 ## 8. RTL وقواعد الاتجاه
 
 - التطبيق عربي أولاً: `LocalLayoutDirection = Rtl` على جذر الثيم.
-- **كل** نص تقني (URL، JSON، JS، cURL، headers، logs أصلية) يُعرض داخل `CompositionLocalProvider(LocalLayoutDirection provides Ltr)`.
-- الأرقام والوحدات (HTTP 200، 1.8x، 2000ms) داخل نصوص عربية تُكتب عادية بدون تضمين رموز تحكم اتجاه.
+- **كل** نص تقني (URL، JSON، JS، cURL، headers) يُعرض داخل `CompositionLocalProvider(LocalLayoutDirection provides Ltr)`.
+- الأرقام والوحدات داخل نصوص عربية تُكتب عادية.
 
 ## 9. الحركة (Motion)
 
-- توسّع/انكماش البطاقات (تفاصيل السجل): `animateContentSize()` الافتراضي.
-- لا أنيميشن مخصصة مكلفة؛ لا Lottie. الانتقالات عبر Navigation الافتراضية.
-- مؤشر تقدم: `CircularProgressIndicator(16dp, stroke 2dp)` مضمّن داخل chips الحالة فقط.
+- توسّع/انكماش بطاقات السجلات: `animateContentSize()` فقط.
+- تغيّر ألوان/شفافية الأزرار وأيقونات التبويبات: `animateColorAsState` / `animateFloatAsState`.
+- لا Lottie، لا أنيميشن مكلفة.
 
 ## 10. المخططات المرجعية للشاشات (Blueprints)
 
-1. **الرئيسية (Dashboard)** — شريط علوي: الاسم + الشعار النصي، صف إحصاءات عام (مهام/تشغيلات/نجاح)؛ قائمة MissionCard؛ FAB «مهمة جديدة» يفتح المختبر.
-2. **المختبر (Agent Lab)** — قلب التطبيق: قسم «المصدر» (cURL + الأرقام + وصف النجاح الاختياري)؛ زر «برمجة عبر الوكيل» رئيسي؛ ثم مسار تطوير رأسي LabStepCard (تحليل → كتابة الكود → فحص → اختبار حي → إصلاحات)؛ ثم بطاقة الناتج: DevBadge «فهم الوكيل» + CodeBlock الكود + chips المعايير المكتشفة + أزرار (حفظ المهمة / حفظ وتشغيل).
-3. **تفاصيل المهمة** — فهم الوكيل، الكود (عرض/تعديل/إعادة برمجة)، الأهداف، المعايير، الميزانية والتحكم، أزرار تشغيل/إيقاف.
-4. **السجلات** — قائمة تشغيلات ← تفاصيل محاولات قابلة للتوسّع (قرار الوكيل، التعديلات، الطلب/الاستجابة mono، أخطاء الكود، ترقيعات حية).
-5. **الإعدادات** — أقسام: النموذج والمفتاح، البروكسيات، قائمة User-Agent، المظهر (الوضع الداكن/الفاتح/النظام)، التشغيل، السجلات، عن التطبيق.
+1. **الرئيسية (Dashboard)** — هيرو العلامة (ميدالية تدرج 54dp + الاسم + الشعار النصي + chip وضع المحرك «محلي/محلي + ذكاء AI»)؛ صف 3 StatTiles (المهام/قيد التشغيل/ناجحة)؛ قائمة بطاقات المهام: **شريط حالة ملون 6dp على الحافة** + الاسم + chip حالة + chips (أهداف/مبرمجة/نتائج) + آخر تشغيل + أزرار (تشغيل Tonal ممتد + أيقونات سجلات/تعديل/حذف). حالة فارغة: EmptyState + PrimaryButton «برمجة مهمة جديدة» + TonalButton مهمة نموذجية.
+2. **المختبر (Lab)** — قلب التطبيق: TopBar مع chip وضع المحرك؛ قسم «المصدر» (اسم، cURL mono، الأرقام mono، وصف النجاح) + زر أساسي «برمجة المهمة عبر الوكيل»؛ قسم «مسار التطوير الحي» = TimelineStep لكل قرار (تحليل → كتابة → فحص → اختبار حي → استنتاج معايير → تحسين → AI → نجاح)؛ قسم «ناتج الوكيل»: DevBadge فهم + chips الحالة + الكود CodeBlock + تعديل يدوي + المعايير + سياسة الإعادة + فحوص + حفظ (مع خيار تشغيل مباشر).
+3. **تفاصيل المهمة** — فهم الوكيل (DevBadge)، الكود + اختبار سريع، الأهداف mono، المعايير (رموز/نصوص/JSON rules)، الميزانية والتحكم (steppers/toggles)، صف إجراءات: تشغيل PrimaryButton + إيقاف/حفظ Tonal.
+4. **السجلات** — قائمة تشغيلات (شريط حالة ملون) ← محاولات قابلة للتوسّع: صف علوي (رقم المحاولة/الهدف/HTTP/القرار) + تفاصيل موسّعة (معايير، قرار، طلب، استجابة) كلها بـ CodeBlock.
+5. **الإعدادات** — أقسام بأيقونات: طبقة الذكاء (مفتاح Gemini اختياري + شرح المحرك المحلي)، البروكسيات (multi-format + تدوير + عزل)، قائمة User-Agent، سلوك الوكيل-المبرمج، المظهر (داكن/فاتح/نظام)، السجلات والخلفية (استثناء البطارية)، عن التطبيق.
 
 ## 11. قواعد «افعل / لا تفعل»
 
-- ✔ استعمل توكنات §2 فقط — لا hex جديد في الشاشات أبداً.
-- ✔ كود تقني دائماً mono + LTR.
-- ✔ زر واحد أساسي (primary) لكل شاشة؛ البقية FilledTonal/Outlined/Text.
+- ✔ توكنات §2/§2.1 فقط — لا hex جديد في الشاشات أبداً.
+- ✔ كود تقني دائماً mono + LTR فوق `codeBg`.
+- ✔ زر أساسي واحد (PrimaryButton بتدرج العلامة) لكل شاشة؛ البقية Tonal.
+- ✔ كل بطاقة خارجية بحد 1dp — لا ظلال.
 - ✔ رسائل الحالة مختصرة (≤ 3 كلمات في chips؛ الجمل الكاملة في النص الثانوي).
-- ✘ لا إطارات/حواف ثقيلة، لا تدرجات لونية غير محددة، لا ظلال > 4dp.
+- ✘ لا elevation/ظلال، لا تدرجات غير معرّفة، لا حزم أيقونات خارجية (material-icons-core فقط).
 - ✘ لا BottomSheet معقّد — الحوارات `AlertDialog` فقط.
 - ✘ لا نص عربي داخل mono blocks والعكس.
 
 ## 12. سجل التغييرات على الهوية
 
-- **v2.0.0 (2026-11-30):** تأسيس الوثيقة؛ إضافة token `surfaceHigh`؛ إضافة LabStepCard وDevBadge؛ تثبيت وضعي Midnight/Daylight مع اختيار المستخدم (داكن/فاتح/النظام)؛ إلزام توحيد chips النغمات.
+- **v3.0.0 (2026-12-01):** إعادة تصميم كاملة «Aurora Ops»: هوية داكنة أعمق (#060A14)، تدرج علامة (brandBrush) للأزرار والميدالية، حدود hairline بدل الظلال، AccentPalette عبر `LocalAccents`، StatTiles، Timeline بخط رابط، شريط حالة ملون على بطاقات المهام، BottomBar جديد 4 تبويبات بأيقونات core فقط، chips بنقاط قائدة، إظهار وضع المحرك (محلي / +AI) في كل الشاشات الرئيسية.
+- **v2.0.0 (2026-11-30):** تأسيس الوثيقة (Midnight Signal/Daylight Ops).

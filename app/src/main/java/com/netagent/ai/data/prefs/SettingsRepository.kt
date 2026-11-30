@@ -38,12 +38,16 @@ data class AppSettings(
 
     // v2 — appearance: "system" | "dark" | "light"
     val themeMode: String
-)
+) {
+    /** True when a Gemini key is configured (enables the AI consult layer). */
+    val aiReady: Boolean get() = geminiApiKey.isNotBlank()
+}
 
 /**
- * App settings persisted with DataStore. The Gemini key ships built-in
- * (per request) and stays fully editable at runtime. Proxy and User-Agent
- * lists are USER CONSTANTS consumed automatically by the agent runtime.
+ * App settings persisted with DataStore. The agent is fully autonomous
+ * WITHOUT any key (Local Engineer); a user-provided Gemini key only enables
+ * the AI consult layer. Proxy and User-Agent lists are USER CONSTANTS
+ * consumed automatically by the agent runtime.
  */
 class SettingsRepository(private val context: Context) {
 
@@ -69,13 +73,16 @@ class SettingsRepository(private val context: Context) {
     }
 
     companion object {
-        const val BUILT_IN_API_KEY = "AIzaSyCqIAzSt8cl6vBdThOsIa_y0xQ29uVnO78"
+        // NOTE v3: the previously bundled key was revoked by Google (keys exposed
+        // in public repositories are auto-disabled). The agent is now fully
+        // autonomous WITHOUT any key — the Local Engineer does the programming.
+        // A user-provided key only enables the AI consult layer.
         const val BUILT_IN_MODEL = "gemini-flash-lite-latest"
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
-            geminiApiKey = p[Keys.apiKey] ?: BUILT_IN_API_KEY,
+            geminiApiKey = p[Keys.apiKey] ?: "",
             defaultModel = p[Keys.model] ?: BUILT_IN_MODEL,
             defaultTimeoutSec = p[Keys.timeout] ?: 30,
             keepLogsDays = p[Keys.keepLogs] ?: 14,

@@ -112,8 +112,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             testing.value = false
             testResult.value = when {
                 outcome.error != null -> "فشل الاتصال: ${outcome.error}"
-                outcome.advice != null -> "الاتصال يعمل — رد النموذج: ${outcome.raw.take(80)}"
-                else -> "وصل رد غير JSON: ${outcome.raw.take(120).ifBlank { "(فارغ)" }}"
+                outcome.text.isNotBlank() -> "الاتصال يعمل ✔ — رد النموذج: ${outcome.text.take(80)}"
+                else -> "وصل رد فارغ من النموذج"
             }
         }
     }
@@ -127,8 +127,4 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissPurge() { purgedCount.value = null }
-
-    companion object {
-        val BUILT_IN_KEY = SettingsRepository.BUILT_IN_API_KEY
-    }
 }
