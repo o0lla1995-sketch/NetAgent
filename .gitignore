@@ -1,0 +1,19 @@
+*.iml
+.gradle/
+build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.idea/
+.kotlin/
+.DS_Store
+
+# Signing (never commit keystores)
+keystore/
+*.jks
+*.keystore
+!debug.keystore
+
+# Google services / secrets
+secrets.properties

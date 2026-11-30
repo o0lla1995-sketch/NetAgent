@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NetAgent</string>
+    <string name="app_tagline">وكيل الشبكة الذكي</string>
+
+    <!-- Common -->
+    <string name="save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="delete">حذف</string>
+    <string name="edit">تعديل</string>
+    <string name="run">تشغيل</string>
+    <string name="stop">إيقاف</string>
+    <string name="close">إغلاق</string>
+    <string name="add">إضافة</string>
+    <string name="settings">الإعدادات</string>
+    <string name="logs">السجلات</string>
+    <string name="missions">المهام</string>
+    <string name="confirm">تأكيد</string>
+    <string name="back">رجوع</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="copy">نسخ</string>
+    <string name="test">اختبار</string>
+    <string name="ok">حسناً</string>
+    <string name="more">المزيد</string>
+    <string name="yes">نعم</string>
+    <string name="no">لا</string>
+
+    <!-- Dashboard -->
+    <string name="new_mission">مهمة جديدة</string>
+    <string name="empty_title">لا توجد مهام بعد</string>
+    <string name="empty_message">أنشئ مهمتك الأولى، أو جرّب أمر cURL جاهز للاستكشاف.</string>
+    <string name="try_sample">تجربة مهمة نموذجية</string>
+    <string name="targets_count">أهداف: %1$d</string>
+    <string name="last_run">آخر تشغيل</string>
+    <string name="never">لم يشتغل بعد</string>
+    <string name="status_running">قيد التشغيل</string>
+    <string name="status_success">نجاح</string>
+    <string name="status_failed">فشل</string>
+    <string name="status_partial">نجاح جزئي</string>
+    <string name="status_cancelled">ملغى</string>
+    <string name="status_idle">جاهز</string>
+    <string name="delete_mission_confirm">سيتم حذف المهمة وكل سجلاتها نهائياً. هل أنت متأكد؟</string>
+    <string name="view_logs">عرض السجلات</string>
+    <string name="running_targets">%1$d نجاح · %2$d فشل · محاولة %3$d</string>
+
+    <!-- Editor -->
+    <string name="editor_new_title">مهمة جديدة</string>
+    <string name="editor_edit_title">تعديل المهمة</string>
+    <string name="mission_name">اسم المهمة</string>
+    <string name="curl_import_title">استيراد cURL</string>
+    <string name="curl_import_hint">الصق أمر curl هنا ثم اضغط تحويل…</string>
+    <string name="convert">تحويل</string>
+    <string name="converted_ok">تم التحويل بنجاح (%1$d تنبيهات)</string>
+    <string name="converted_plain">تم التحويل بنجاح</string>
+    <string name="convert_failed">تعذر تحليل الأمر — تحقق من الصياغة</string>
+    <string name="request_section">الطلب</string>
+    <string name="method">الأمر (Method)</string>
+    <string name="url">الرابط (URL)</string>
+    <string name="headers">الترويسات (Headers)</string>
+    <string name="add_header">إضافة ترويسة</string>
+    <string name="header_key">المفتاح</string>
+    <string name="header_value">القيمة</string>
+    <string name="body">المتن (Body)</string>
+    <string name="body_hint">نص المتن — استخدم {{target}} لموضع الهدف</string>
+    <string name="targets_section">الأهداف / الأرقام</string>
+    <string name="targets_hint">سطر واحد لكل هدف (رقم، بريد، معرّف…) — يُستبدل بمكان {{target}}</string>
+    <string name="timeout_seconds">مهلة الطلب (ثانية)</string>
+    <string name="follow_redirects">اتباع التحويلات (Redirects)</string>
+    <string name="insecure_tls">تجاهل شهادات TLS (غير آمن)</string>
+
+    <string name="criteria_section">معايير النجاح</string>
+    <string name="criteria_hint">المعايير المحلية هي الحكم النهائي لنجاح المهمة، والوكيل يعمل لتحقيقها.</string>
+    <string name="status_codes">رموز الحالة المقبولة</string>
+    <string name="status_codes_hint">مثال: 200-299 أو 200,201,418</string>
+    <string name="any_texts">يحتوي أياً من النصوص</string>
+    <string name="any_texts_hint">نص واحد لكل سطر — يكفي ظهور أحدها</string>
+    <string name="all_texts">يحتوي كل النصوص</string>
+    <string name="all_texts_hint">نص واحد لكل سطر — يجب ظهورها جميعاً</string>
+    <string name="regex">تعبير نمطي (Regex)</string>
+    <string name="json_rules">قواعد JSON</string>
+    <string name="add_rule">إضافة قاعدة</string>
+    <string name="json_path">المسار (مثل data.items.0.id)</string>
+    <string name="json_op">العملية</string>
+    <string name="json_value">القيمة</string>
+    <string name="match_mode">منطق الجمع بين المعايير النصية</string>
+    <string name="match_any">يكفي تحقيق أي معيار</string>
+    <string name="match_all">يجب تحقيق كل المعايير</string>
+
+    <string name="retry_section">سياسة الإعادة والحدود</string>
+    <string name="attempts_per_target">أقصى محاولات لكل هدف</string>
+    <string name="attempts_global">السقف الإجمالي للمحاولات (للكل)</string>
+    <string name="stop_on_first_success">التوقف عند أول نجاح</string>
+    <string name="learn_success_spec">تطبيق صيغة النجاح على بقية الأهداف</string>
+    <string name="initial_delay">التأخير بين المحاولات (مللي ثانية)</string>
+    <string name="max_delay">أقصى تأخير (مللي ثانية)</string>
+    <string name="backoff_multiplier">معامل التصاعد (Backoff)</string>
+    <string name="respect_agent_delay">احترام التأخير الذي يحدده الوكيل</string>
+
+    <string name="agent_section">الوكيل (Gemini)</string>
+    <string name="agent_enabled">تمكين الوكيل الذكي</string>
+    <string name="agent_model">الموديل</string>
+    <string name="agent_help">عند فشل محاولة، يُستشار الوكيل بقرار JSON لتحليل الخطأ وتعديل الطلب ديناميكياً. إن تعذر الوصول للنموذج يتحول النظام تلقائياً لخطة محلية (تدوير User-Agent وانتظار تصاعدي).</string>
+    <string name="quick_test">اختبار سريع (محاولة واحدة)</string>
+    <string name="quick_testing">جارٍ إرسال محاولة تجريبية…</string>
+    <string name="quick_test_title">نتيجة الاختبار السريع</string>
+    <string name="criteria_result">نتيجة مطابقة المعايير</string>
+    <string name="response_body">متن الاستجابة</string>
+    <string name="err_name_empty">أدخل اسم المهمة</string>
+    <string name="err_url_empty">أدخل رابطاً صحيحاً (http/https)</string>
+    <string name="err_targets_empty">أدخل هدفاً واحداً على الأقل (أو اتركه فارغاً لطلب ثابت)</string>
+    <string name="saved">تم حفظ المهمة</string>
+
+    <!-- Logs -->
+    <string name="runs_title">سجل التشغيلات</string>
+    <string name="no_logs_title">لا سجلات بعد</string>
+    <string name="no_logs_message">شغّل أي مهمة ثم عُد هنا لمتابعة قرارات الوكيل خطوة بخطوة.</string>
+    <string name="attempt">محاولة %1$d</string>
+    <string name="latency_ms">%1$d م.ث</string>
+    <string name="decision">قرار الوكيل</string>
+    <string name="reason">السبب</string>
+    <string name="modifications">التعديلات المطبقة</string>
+    <string name="request_snapshot">نص الطلب المُرسل</string>
+    <string name="response_snapshot">نص الاستجابة</string>
+    <string name="criteria_details">تفاصيل المطابقة</string>
+    <string name="all_runs">كل التشغيلات</string>
+    <string name="network_error">خطأ شبكة</string>
+    <string name="local_fallback">بديل محلي</string>
+    <string name="no_agent">بدون وكيل</string>
+
+    <!-- Settings -->
+    <string name="gemini_key">مفتاح Gemini API</string>
+    <string name="gemini_key_hint">المفتاح مدمج افتراضياً وقابل للتعديل</string>
+    <string name="default_model">الموديل الافتراضي للمهام الجديدة</string>
+    <string name="show">إظهار</string>
+    <string name="hide">إخفاء</string>
+    <string name="test_connection">اختبار الاتصال بالنموذج</string>
+    <string name="testing">جارٍ الاختبار…</string>
+    <string name="connection_ok">الاتصال يعمل — رد النموذج: %1$s</string>
+    <string name="connection_fail">فشل الاتصال: %1$s</string>
+    <string name="keep_logs_days">الاحتفاظ بالسجلات (أيام)</string>
+    <string name="purge_logs">حذف السجلات الأقدم</string>
+    <string name="purge_done">تم حذف %1$d سجل</string>
+    <string name="about_section">عن التطبيق</string>
+    <string name="about_version">الإصدار %1$s</string>
+    <string name="security_note">تنبيه: المفتاح الافتراضي مدمج داخل التطبيق لأغراض التجربة؛ يُنصح باستبداله بمفتاحك الخاص من شاشة الإعدادات، ولا تنشر نسختك المدمجة علناً.</string>
+    <string name="restore_default">استرجاع المفتاح الافتراضي</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">تشغيلات الوكيل</string>
+    <string name="notif_channel_desc">تقدم المهام الجارية وقرارات الوكيل</string>
+    <string name="notif_action_stop">إيقاف</string>
+    <string name="notif_phase_send">إرسال</string>
+    <string name="notif_phase_analyze">تحليل الاستجابة</string>
+    <string name="notif_phase_agent">استشارة الوكيل</string>
+    <string name="notif_phase_wait">انتظار قبل إعادة المحاولة</string>
+</resources>
