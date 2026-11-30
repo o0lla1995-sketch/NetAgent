@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,12 +29,12 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,9 +56,11 @@ import com.netagent.ai.ui.components.statusTone
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
-    onEdit: (Long) -> Unit,
     onNew: () -> Unit,
-    onLogs: (Long) -> Unit
+    onProgram: (Long) -> Unit,
+    onDetail: (Long) -> Unit,
+    onLogs: (Long) -> Unit,
+    onSample: () -> Unit = {}
 ) {
     val vm: DashboardViewModel = viewModel()
     val missions by vm.missions.collectAsStateWithLifecycle()
@@ -97,9 +100,16 @@ fun DashboardScreen(
                     title = stringResourceSafe(R.string.empty_title),
                     message = stringResourceSafe(R.string.empty_message)
                 )
-                FilledTonalButton(onClick = { vm.createSampleMission() }) {
-                    Text(stringResourceSafe(R.string.try_sample))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onNew) { Text(stringResourceSafe(R.string.new_mission)) }
+                    FilledTonalButton(onClick = onSample) { Text(stringResourceSafe(R.string.try_sample)) }
                 }
+                Text(
+                    "أو افتح «المختبر» من الشريط السفلي والصق أمر cURL جاهزاً للتجربة.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
         } else {
             LazyColumn(
@@ -118,7 +128,8 @@ fun DashboardScreen(
                         isRunning = isRunning,
                         onRun = { vm.runMission(mission) },
                         onStop = { vm.stopMission(mission.id) },
-                        onEdit = { onEdit(mission.id) },
+                        onProgram = { onProgram(mission.id) },
+                        onDetail = { onDetail(mission.id) },
                         onDelete = { pendingDelete = mission },
                         onLogs = { onLogs(mission.id) },
                         latestRun = { vm.latestRuns(mission.id) }
@@ -152,13 +163,15 @@ private fun MissionCard(
     isRunning: Boolean,
     onRun: () -> Unit,
     onStop: () -> Unit,
-    onEdit: () -> Unit,
+    onProgram: () -> Unit,
+    onDetail: () -> Unit,
     onDelete: () -> Unit,
     onLogs: () -> Unit,
     latestRun: @Composable () -> kotlinx.coroutines.flow.Flow<RunEntity?>
 ) {
     val targetCount = mission.targets.lines().map { it.trim() }.count { it.isNotEmpty() }
     val latest: RunEntity? by latestRun().collectAsStateWithLifecycle(initialValue = null)
+    val programmed = mission.isProgrammed
 
     Card(
         shape = RoundedCornerShape(18.dp),
@@ -189,9 +202,14 @@ private fun MissionCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusChip(stringResourceSafe(R.string.targets_count, targetCount), ChipTone.NEUTRAL)
+                StatusChip(
+                    if (programmed) "كود الوكيل ✓" else "تحتاج برمجة",
+                    if (programmed) ChipTone.SUCCESS else ChipTone.WARN
+                )
                 latest?.let { l ->
                     StatusChip(
-                        "${l.succeeded}✔ / ${l.failed}✘ / ${l.totalAttempts}↻",
+                        "${l.succeeded}✔ / ${l.failed}✘ / ${l.totalAttempts}↻" +
+                            if (l.patches > 0) " · ${l.patches}🩹" else "",
                         if (l.succeeded > 0) ChipTone.SUCCESS else ChipTone.ERROR
                     )
                 }
@@ -209,16 +227,22 @@ private fun MissionCard(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilledTonalButton(onClick = if (isRunning) onStop else onRun, modifier = Modifier.weight(1f)) {
-                    if (isRunning) {
-                        Text(stringResourceSafe(R.string.stop))
-                    } else {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text(stringResourceSafe(R.string.run))
+                if (programmed) {
+                    FilledTonalButton(onClick = if (isRunning) onStop else onRun, modifier = Modifier.weight(1f)) {
+                        if (isRunning) {
+                            Text(stringResourceSafe(R.string.stop))
+                        } else {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null, Modifier.size(18.dp))
+                            Spacer(Modifier.size(4.dp))
+                            Text(stringResourceSafe(R.string.run))
+                        }
+                    }
+                } else {
+                    Button(onClick = onProgram, modifier = Modifier.weight(1f)) {
+                        Text("🤖 برمجة عبر الوكيل")
                     }
                 }
-                IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = stringResourceSafe(R.string.edit)) }
+                IconButton(onClick = onDetail) { Icon(Icons.Filled.Edit, contentDescription = stringResourceSafe(R.string.edit)) }
                 IconButton(onClick = onLogs) { Icon(Icons.Filled.List, contentDescription = stringResourceSafe(R.string.logs)) }
                 IconButton(onClick = onDelete) {
                     Icon(Icons.Filled.Delete, contentDescription = stringResourceSafe(R.string.delete), tint = MaterialTheme.colorScheme.error)

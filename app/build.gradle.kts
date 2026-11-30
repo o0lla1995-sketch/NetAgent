@@ -1,6 +1,3 @@
-import java.text.SimpleDateFormat
-import java.util.Date
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,8 +5,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val versionNameStr = "1.0.0"
-val versionCodeNum = 1
+val versionNameStr = "2.0.0"
+val versionCodeNum = 2
 
 android {
     namespace = "com.netagent.ai"
@@ -102,4 +99,8 @@ dependencies {
 
     // Networking (requests + Gemini)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Embedded JavaScript engine: the agent-programmer's code runs here
+    // (interpreter mode only on Android — no runtime bytecode generation).
+    implementation("org.mozilla:rhino:1.7.15")
 }

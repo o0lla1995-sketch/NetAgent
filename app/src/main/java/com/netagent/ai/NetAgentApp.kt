@@ -8,6 +8,7 @@ import com.netagent.ai.data.db.AppDatabase
 import com.netagent.ai.data.prefs.SettingsRepository
 import com.netagent.ai.data.remote.GeminiClient
 import com.netagent.ai.data.remote.HttpExecutor
+import com.netagent.ai.domain.agent.AgentProgrammer
 import com.netagent.ai.domain.engine.AgentEngine
 
 class NetAgentApp : Application() {
@@ -22,6 +23,8 @@ class NetAgentApp : Application() {
         private set
     lateinit var agentEngine: AgentEngine
         private set
+    lateinit var agentProgrammer: AgentProgrammer
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -30,6 +33,7 @@ class NetAgentApp : Application() {
         httpExecutor = HttpExecutor()
         geminiClient = GeminiClient()
         agentEngine = AgentEngine(db, httpExecutor, geminiClient, settings)
+        agentProgrammer = AgentProgrammer(geminiClient)
         createNotificationChannel()
     }
 

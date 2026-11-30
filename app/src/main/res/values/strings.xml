@@ -15,6 +15,7 @@
     <string name="settings">الإعدادات</string>
     <string name="logs">السجلات</string>
     <string name="missions">المهام</string>
+    <string name="lab_title">المختبر</string>
     <string name="confirm">تأكيد</string>
     <string name="back">رجوع</string>
     <string name="retry">إعادة المحاولة</string>

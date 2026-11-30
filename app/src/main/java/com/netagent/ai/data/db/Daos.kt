@@ -62,6 +62,9 @@ interface RunDao {
     @Query("UPDATE runs SET totalTargets = :total, succeeded = :succeeded, failed = :failed, totalAttempts = :attempts WHERE id = :id")
     suspend fun updateProgress(id: Long, total: Int, succeeded: Int, failed: Int, attempts: Int)
 
+    @Query("UPDATE runs SET patches = :patches WHERE id = :id")
+    suspend fun updatePatches(id: Long, patches: Int)
+
     @Query("DELETE FROM runs WHERE startedAt < :cutoff")
     suspend fun purgeOlderThan(cutoff: Long)
 }

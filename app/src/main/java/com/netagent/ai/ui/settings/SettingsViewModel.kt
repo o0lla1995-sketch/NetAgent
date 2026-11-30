@@ -4,9 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.netagent.ai.NetAgentApp
+import com.netagent.ai.data.pools.ProxyParser
+import com.netagent.ai.data.pools.RotationStrategy
+import com.netagent.ai.data.pools.UserAgentPool
 import com.netagent.ai.data.prefs.AppSettings
 import com.netagent.ai.data.prefs.SettingsRepository
-import com.netagent.ai.data.remote.GeminiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,15 +19,17 @@ import kotlinx.coroutines.withContext
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val settings = (app as NetAgentApp).settings
-    private val db = (app as NetAgentApp).db
-    private val gemini = (app as NetAgentApp).geminiClient
+    private val appCtx = app as NetAgentApp
+    private val settings = appCtx.settings
+    private val db = appCtx.db
 
     val settingsState: StateFlow<AppSettings?> =
         settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val testing = MutableStateFlow(false)
     val testResult = MutableStateFlow<String?>(null)
+    val proxyTesting = MutableStateFlow(false)
+    val proxyTestResult = MutableStateFlow<String?>(null)
     val purgedCount = MutableStateFlow<Int?>(null)
 
     fun setApiKey(value: String) = viewModelScope.launch { settings.setApiKey(value) }
@@ -34,7 +38,68 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setKeepLogsDays(value: Int) = viewModelScope.launch { settings.setKeepLogsDays(value) }
     fun resetApiKey() = viewModelScope.launch { settings.resetApiKey() }
 
-    /** Runs a tiny Gemini call to validate key + model from the user's device. */
+    fun setThemeMode(value: String) = viewModelScope.launch { settings.setThemeMode(value) }
+
+    fun setProxiesEnabled(value: Boolean) = viewModelScope.launch { settings.setProxiesEnabled(value) }
+    fun setProxiesText(value: String) = viewModelScope.launch { settings.setProxiesText(value) }
+    fun setProxyStrategy(value: RotationStrategy) = viewModelScope.launch { settings.setProxyStrategy(value) }
+    fun setProxyQuarantine(value: Boolean) = viewModelScope.launch { settings.setProxyQuarantine(value) }
+
+    fun setUaText(value: String) = viewModelScope.launch { settings.setUaText(value) }
+    fun setAutoUserAgent(value: Boolean) = viewModelScope.launch { settings.setAutoUserAgent(value) }
+    fun setForceUserAgent(value: Boolean) = viewModelScope.launch { settings.setForceUserAgent(value) }
+    fun fillDefaultUa() = viewModelScope.launch { settings.setUaText(UserAgentPool.BROWSER_DEFAULTS.joinToString("\n")) }
+
+    fun setDevMaxIterations(value: Int) = viewModelScope.launch { settings.setDevMaxIterations(value) }
+    fun setAdaptivePatching(value: Boolean) = viewModelScope.launch { settings.setAdaptivePatching(value) }
+
+    fun proxyPreview(text: String): String {
+        val entries = ProxyParser.parseAll(text)
+        val bad = text.lines().map { it.trim() }.count { it.isNotEmpty() } - entries.size
+        val http = entries.count { it.type == java.net.Proxy.Type.HTTP }
+        val socks = entries.count { it.type == java.net.Proxy.Type.SOCKS }
+        val auth = entries.count { it.user != null }
+        return buildString {
+            append("صالحة: ${entries.size}")
+            if (bad > 0) append(" · غير مفهومة: $bad")
+            if (http > 0) append(" · HTTP: $http")
+            if (socks > 0) append(" · SOCKS: $socks")
+            if (auth > 0) append(" · بمصادقة: $auth")
+        }.ifBlank { "لا بروكسيات" }
+    }
+
+    /** Tests connectivity through the FIRST parsed proxy (GET httpbin.org/get). */
+    fun testProxy() {
+        if (proxyTesting.value) return
+        val current = settingsState.value ?: return
+        val first = ProxyParser.parseAll(current.proxiesText).firstOrNull()
+        if (first == null) {
+            proxyTestResult.value = "لا يوجد بروكسي صالح للاختبار"
+            return
+        }
+        proxyTesting.value = true
+        proxyTestResult.value = null
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                appCtx.httpExecutor.execute(
+                    com.netagent.ai.domain.model.RequestSpec(
+                        method = "GET",
+                        url = "https://httpbin.org/get",
+                        timeoutMs = 12_000
+                    ),
+                    first
+                )
+            }
+            proxyTesting.value = false
+            proxyTestResult.value = when {
+                res.networkError != null -> "فشل عبر ${first.host}:${first.port}: ${res.networkError}"
+                res.statusCode in 200..299 -> "يعمل ✔ (${first.host}:${first.port}) — HTTP ${res.statusCode} · زمن ${res.latencyMs} م.ث"
+                else -> "وصل لكن رد غير متوقع: HTTP ${res.statusCode}"
+            }
+        }
+    }
+
+    /** Lightweight Gemini connectivity probe. */
     fun testConnection() {
         if (testing.value) return
         testing.value = true
@@ -42,7 +107,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val s = settings.current()
             val outcome = withContext(Dispatchers.IO) {
-                gemini.ping(s.defaultModel, s.geminiApiKey)
+                appCtx.geminiClient.ping(s.defaultModel, s.geminiApiKey)
             }
             testing.value = false
             testResult.value = when {

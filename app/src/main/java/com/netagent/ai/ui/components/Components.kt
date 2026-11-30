@@ -1,6 +1,7 @@
 package com.netagent.ai.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -103,9 +105,101 @@ fun decisionTone(decision: String): ChipTone = when (decision) {
     "SUCCESS" -> ChipTone.SUCCESS
     "RETRY" -> ChipTone.INFO
     "LOCAL_FALLBACK" -> ChipTone.WARN
+    "PATCH" -> ChipTone.WARN
     "FAIL" -> ChipTone.ERROR
     else -> ChipTone.NEUTRAL
 }
+
+/**
+ * DevBadge — marks content authored by the agent itself (understanding,
+ * generated code): 1dp primary border + primary text. See design.md §6.12.
+ */
+@Composable
+fun DevBadge(text: String = "الوكيل", modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .background(Color.Transparent, RoundedCornerShape(50))
+            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text,
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+/**
+ * LabStepCard — one step of the agent-programming timeline in the Lab.
+ * State: done (✔), running (spinner), failed (✘). See design.md §6.11.
+ */
+@Composable
+fun LabStepCard(
+    index: Int,
+    title: String,
+    detail: String,
+    state: LabStepState,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(28.dp),
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) {
+            when (state) {
+                LabStepState.DONE -> Box(
+                    Modifier
+                        .size(28.dp)
+                        .background(toneColor(ChipTone.SUCCESS).copy(alpha = 0.18f), CircleShape),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) { Text("✔", color = toneColor(ChipTone.SUCCESS), fontWeight = FontWeight.Bold) }
+
+                LabStepState.RUNNING -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+
+                LabStepState.FAILED -> Box(
+                    Modifier
+                        .size(28.dp)
+                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.16f), CircleShape),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) { Text("✘", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+
+                LabStepState.IDLE -> Box(
+                    Modifier
+                        .size(28.dp)
+                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), CircleShape),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    Text(
+                        "$index",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (detail.isNotBlank()) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+enum class LabStepState { IDLE, RUNNING, DONE, FAILED }
+
 
 /** Monospace code block; forced LTR so JSON/cURL read correctly inside the RTL UI. */
 @Composable

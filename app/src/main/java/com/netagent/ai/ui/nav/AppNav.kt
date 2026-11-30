@@ -22,29 +22,38 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.netagent.ai.R
 import com.netagent.ai.ui.dashboard.DashboardScreen
-import com.netagent.ai.ui.editor.EditorScreen
+import com.netagent.ai.ui.dashboard.DashboardViewModel
+import com.netagent.ai.ui.detail.MissionDetailScreen
+import com.netagent.ai.ui.lab.LabScreen
 import com.netagent.ai.ui.logs.LogsScreen
 import com.netagent.ai.ui.settings.SettingsScreen
 
 object Routes {
     const val DASHBOARD = "dashboard"
-    const val EDITOR = "editor/{missionId}"
+    const val LAB = "lab/{missionId}?curl={curl}&targets={targets}"
+    const val DETAIL = "detail/{missionId}"
     const val LOGS = "logs?missionId={missionId}"
     const val SETTINGS = "settings"
 
-    fun editor(missionId: Long = 0L) = "editor/$missionId"
+    fun lab(missionId: Long = 0L, curl: String = "", targets: String = ""): String {
+        val enc = java.net.URLEncoder.encode(curl, "UTF-8")
+        val encT = java.net.URLEncoder.encode(targets, "UTF-8")
+        return "lab/$missionId?curl=$enc&targets=$encT"
+    }
+    fun detail(missionId: Long) = "detail/$missionId"
     fun logs(missionId: Long = -1L) = "logs?missionId=$missionId"
 }
 
-private data class Tab(val route: String, val icon: ImageVector, val labelRes: Int)
+private data class Tab(val pattern: String, val destination: String, val icon: ImageVector, val labelRes: Int)
 
 @Composable
 fun AppNav() {
     val navController = rememberNavController()
     val tabs = listOf(
-        Tab(Routes.DASHBOARD, Icons.Filled.Edit, R.string.missions),
-        Tab(Routes.LOGS, Icons.Filled.List, R.string.logs),
-        Tab(Routes.SETTINGS, Icons.Filled.Settings, R.string.settings)
+        Tab(Routes.DASHBOARD, Routes.DASHBOARD, Icons.Filled.Edit, R.string.missions),
+        Tab(Routes.LAB, Routes.lab(), Icons.Filled.List, R.string.lab_title),
+        Tab(Routes.LOGS, Routes.logs(), Icons.Filled.List, R.string.logs),
+        Tab(Routes.SETTINGS, Routes.SETTINGS, Icons.Filled.Settings, R.string.settings)
     )
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -55,9 +64,9 @@ fun AppNav() {
             NavigationBar {
                 tabs.forEach { tab ->
                     NavigationBarItem(
-                        selected = currentRoute == tab.route,
+                        selected = currentRoute == tab.pattern,
                         onClick = {
-                            navController.navigate(tab.route) {
+                            navController.navigate(tab.destination) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
@@ -77,20 +86,50 @@ fun AppNav() {
         ) {
             composable(Routes.DASHBOARD) {
                 DashboardScreen(
-                    onEdit = { id -> navController.navigate(Routes.editor(id)) },
-                    onNew = { navController.navigate(Routes.editor(0L)) },
-                    onLogs = { id -> navController.navigate(Routes.logs(id)) }
+                    onNew = { navController.navigate(Routes.lab()) },
+                    onProgram = { id -> navController.navigate(Routes.lab(id)) },
+                    onDetail = { id -> navController.navigate(Routes.detail(id)) },
+                    onLogs = { id -> navController.navigate(Routes.logs(id)) },
+                    onSample = {
+                        navController.navigate(
+                            Routes.lab(0L, DashboardViewModel.SAMPLE_CURL, DashboardViewModel.SAMPLE_TARGETS)
+                        )
+                    }
                 )
             }
             composable(
-                Routes.EDITOR,
+                Routes.LAB,
+                arguments = listOf(
+                    navArgument("missionId") { defaultValue = 0L },
+                    navArgument("curl") { defaultValue = "" },
+                    navArgument("targets") { defaultValue = "" }
+                )
+            ) { entry ->
+                val id = entry.arguments?.getLong("missionId") ?: 0L
+                val curl = entry.arguments?.getString("curl")?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() } ?: ""
+                val targets = entry.arguments?.getString("targets")?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() } ?: ""
+                LabScreen(
+                    missionId = id,
+                    prefillCurl = curl,
+                    prefillTargets = targets,
+                    onBack = { navController.popBackStack() },
+                    onSaved = { savedId ->
+                        navController.navigate(Routes.detail(savedId)) {
+                            popUpTo(Routes.LAB) { inclusive = true }
+                        }
+                    }
+                )
+            }
+            composable(
+                Routes.DETAIL,
                 arguments = listOf(navArgument("missionId") { defaultValue = 0L })
             ) { entry ->
                 val id = entry.arguments?.getLong("missionId") ?: 0L
-                EditorScreen(
+                MissionDetailScreen(
                     missionId = id,
-                    onDone = { navController.popBackStack() },
-                    onOpenLogs = { navController.navigate(Routes.logs(id)) }
+                    onBack = { navController.popBackStack() },
+                    onReprogram = { mid -> navController.navigate(Routes.lab(mid)) },
+                    onLogs = { mid -> navController.navigate(Routes.logs(mid)) }
                 )
             }
             composable(

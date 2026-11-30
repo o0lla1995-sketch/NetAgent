@@ -1,26 +1,25 @@
 package com.netagent.ai.data.remote
 
 import android.annotation.SuppressLint
+import com.netagent.ai.data.pools.ProxyEntry
 import com.netagent.ai.domain.model.HttpResult
 import com.netagent.ai.domain.model.RequestSpec
+import okhttp3.Credentials
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
-import java.net.InetAddress
-import java.net.Socket
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
  * Executes one RequestSpec (already target-substituted) and captures the full
- * response — including network errors — for the agent to inspect.
+ * response — including network errors — for the agent to inspect. Supports
+ * per-request proxying (HTTP with Basic auth, or SOCKS without auth).
  */
 class HttpExecutor {
 
@@ -28,11 +27,11 @@ class HttpExecutor {
         .connectTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    fun execute(spec: RequestSpec): HttpResult {
+    fun execute(spec: RequestSpec, proxy: ProxyEntry? = null): HttpResult {
         if (spec.url.isBlank()) {
             return HttpResult(networkError = "URL فارغ", statusCode = -1)
         }
-        val client = clientFor(spec)
+        val client = clientFor(spec, proxy)
         val started = System.currentTimeMillis()
         return try {
             val request = buildRequest(spec)
@@ -61,7 +60,7 @@ class HttpExecutor {
     private fun charsetFromName(name: String): java.nio.charset.Charset =
         java.nio.charset.Charset.forName(name.trim().trim('"'))
 
-    private fun clientFor(spec: RequestSpec): OkHttpClient {
+    private fun clientFor(spec: RequestSpec, proxy: ProxyEntry?): OkHttpClient {
         val b = baseClient.newBuilder()
             .readTimeout(spec.timeoutMs, TimeUnit.MILLISECONDS)
             .writeTimeout(spec.timeoutMs, TimeUnit.MILLISECONDS)
@@ -73,6 +72,18 @@ class HttpExecutor {
             ssl.init(null, arrayOf<TrustManager>(tm), SecureRandom())
             b.sslSocketFactory(ssl.socketFactory, tm)
             b.hostnameVerifier { _, _ -> true }
+        }
+        if (proxy != null) {
+            b.proxy(java.net.Proxy(proxy.type, proxy.sockAddress()))
+            if (proxy.user != null && proxy.supportsAuth) {
+                val user = proxy.user
+                val pass = proxy.pass ?: ""
+                b.proxyAuthenticator { _, _ ->
+                    Request.Builder()
+                        .header("Proxy-Authorization", Credentials.basic(user, pass))
+                        .build()
+                }
+            }
         }
         return b.build()
     }

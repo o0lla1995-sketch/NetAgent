@@ -149,6 +149,7 @@ private fun RunCard(run: RunEntity, onClick: () -> Unit) {
                 StatusChip("نجح: ${run.succeeded}", ChipTone.SUCCESS)
                 StatusChip("فشل: ${run.failed}", ChipTone.ERROR)
                 StatusChip("محاولات: ${run.totalAttempts}", ChipTone.INFO)
+                if (run.patches > 0) StatusChip("ترقيعات حية: ${run.patches} 🩹", ChipTone.WARN)
             }
             Text(
                 formatTime(run.startedAt) + if (run.stopReason.isNotBlank()) " · ${stopReasonLabel(run.stopReason)}" else "",
@@ -187,7 +188,9 @@ private fun AttemptCard(log: AttemptLogEntity) {
                     maxLines = 1
                 )
                 if (log.networkError.isNotBlank()) {
-                    StatusChip("خطأ شبكة", ChipTone.ERROR)
+                    StatusChip("خطأ نقل", ChipTone.ERROR)
+                } else if (log.scriptError.isNotBlank()) {
+                    StatusChip("خطأ كود", ChipTone.ERROR)
                 } else {
                     StatusChip("HTTP ${log.statusCode}", httpTone(log.statusCode))
                 }
@@ -207,6 +210,12 @@ private fun AttemptCard(log: AttemptLogEntity) {
                     log.criteriaSummary.split(" | ").filter { it.isNotBlank() }.forEach { line ->
                         val passed = line.startsWith("✔")
                         CheckLine(line.removePrefix("✔").removePrefix("✘").trim(), passed)
+                    }
+                }
+
+                if (log.scriptError.isNotBlank()) {
+                    SectionCard(title = "خطأ في كود الوكيل 🐞") {
+                        CodeBlock(log.scriptError, maxLines = 8)
                     }
                 }
 
@@ -292,6 +301,7 @@ private fun decisionLabel(decision: String): String = when (decision) {
     "RETRY" -> "إعادة مع تعديل"
     "FAIL" -> "فشل نهائي"
     "LOCAL_FALLBACK" -> "بديل محلي"
+    "PATCH" -> "ترقيع حي للكود 🩹"
     else -> decision
 }
 
