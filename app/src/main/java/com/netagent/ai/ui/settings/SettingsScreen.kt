@@ -63,8 +63,6 @@ fun SettingsScreen() {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
-    var showKey by remember { mutableStateOf(false) }
-
     LaunchedEffect(testResult) { testResult?.let { snackbar.showSnackbar(it.take(200)) } }
     LaunchedEffect(proxyTestResult) { proxyTestResult?.let { snackbar.showSnackbar(it.take(200)) } }
     LaunchedEffect(purged) {
@@ -122,7 +120,6 @@ fun SettingsScreen() {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TonalButton("حفظ المفتاح", onClick = { vm.setApiKey(apiKeyDraft) })
-                    TonalButton(if (showKey) "إخفاء" else "إظهار", onClick = { showKey = !showKey })
                 }
                 TechField(
                     label = "الموديل",

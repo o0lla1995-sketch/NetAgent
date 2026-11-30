@@ -123,11 +123,18 @@ fun DashboardScreen(
             }
         } else {
             item {
-                Text(
-                    "مهامك (${missions.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "مهامك (${missions.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TonalButton("+ مهمة جديدة", onClick = onNew)
+                }
             }
             items(missions, key = { it.id }) { mission ->
                 val isRunning = mission.id in running
